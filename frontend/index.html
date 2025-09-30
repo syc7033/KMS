@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KMS - 关键生产指标实时监测系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: white;
+            padding: 20px 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header h1 {
+            color: #667eea;
+            font-size: 24px;
+        }
+        
+        .status {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #4ade80;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        .card-title {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        
+        .card-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .card-unit {
+            font-size: 18px;
+            color: #999;
+        }
+        
+        .charts {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .chart-container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        .chart-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 15px;
+        }
+        
+        .chart {
+            width: 100%;
+            height: 300px;
+        }
+        
+        .alerts {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        .alerts-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 15px;
+        }
+        
+        .alert-item {
+            padding: 12px;
+            border-left: 4px solid #f59e0b;
+            background: #fffbeb;
+            margin-bottom: 10px;
+            border-radius: 4px;
+        }
+        
+        .alert-item.轻度 {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+        
+        .alert-item.中度 {
+            border-color: #f59e0b;
+            background: #fffbeb;
+        }
+        
+        .alert-item.严重 {
+            border-color: #ef4444;
+            background: #fef2f2;
+        }
+        
+        .alert-level {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        
+        .alert-level.轻度 {
+            background: #3b82f6;
+            color: white;
+        }
+        
+        .alert-level.中度 {
+            background: #f59e0b;
+            color: white;
+        }
+        
+        .alert-level.严重 {
+            background: #ef4444;
+            color: white;
+        }
+        
+        .alert-time {
+            font-size: 12px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="container">
+        <div class="header">
+            <h1>🎯 KMS - 关键生产指标实时监测系统</h1>
+            <div class="status">
+                <div class="status-dot"></div>
+                <span>实时监控中 ({{ updateInterval }}s刷新)</span>
+            </div>
+        </div>
+        
+        <div class="cards">
+            <div class="card">
+                <div class="card-title">CPU 使用率</div>
+                <div class="card-value">{{ latestMetrics.cpu_usage }}<span class="card-unit">%</span></div>
+            </div>
+            <div class="card">
+                <div class="card-title">内存使用率</div>
+                <div class="card-value">{{ latestMetrics.memory_usage }}<span class="card-unit">%</span></div>
+            </div>
+            <div class="card">
+                <div class="card-title">磁盘使用率</div>
+                <div class="card-value">{{ latestMetrics.disk_usage }}<span class="card-unit">%</span></div>
+            </div>
+            <div class="card">
+                <div class="card-title">网络带宽</div>
+                <div class="card-value">{{ formatBytes(latestMetrics.net_bandwidth) }}</div>
+            </div>
+        </div>
+        
+        <div class="charts">
+            <div class="chart-container">
+                <div class="chart-title">CPU & 内存使用率趋势</div>
+                <div id="cpuMemoryChart" class="chart"></div>
+            </div>
+            <div class="chart-container">
+                <div class="chart-title">网络 & 磁盘IO趋势</div>
+                <div id="networkDiskChart" class="chart"></div>
+            </div>
+        </div>
+        
+        <div class="alerts">
+            <div class="alerts-title">最近告警 (最新10条)</div>
+            <div v-if="alerts.length === 0" style="color: #999; text-align: center; padding: 20px;">
+                暂无告警
+            </div>
+            <div v-for="alert in alerts" :key="alert.id" :class="['alert-item', alert.alert_level]">
+                <span :class="['alert-level', alert.alert_level]">{{ alert.alert_level }}</span>
+                {{ alert.description }}
+                <div class="alert-time">{{ formatTime(alert.timestamp) }}</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+        
+        createApp({
+            data() {
+                return {
+                    apiBase: 'http://localhost:8000',
+                    updateInterval: 10,
+                    latestMetrics: {
+                        cpu_usage: 0,
+                        memory_usage: 0,
+                        disk_usage: 0,
+                        net_bandwidth: 0
+                    },
+                    metricsHistory: [],
+                    alerts: [],
+                    cpuMemoryChart: null,
+                    networkDiskChart: null
+                };
+            },
+            mounted() {
+                this.initCharts();
+                this.fetchData();
+                setInterval(this.fetchData, this.updateInterval * 1000);
+            },
+            methods: {
+                async fetchData() {
+                    try {
+                        // 获取最新指标
+                        const metricsRes = await axios.get(`${this.apiBase}/metrics?page=1&page_size=20`);
+                        if (metricsRes.data && metricsRes.data.length > 0) {
+                            this.latestMetrics = metricsRes.data[0];
+                            this.metricsHistory = metricsRes.data.reverse();
+                            this.updateCharts();
+                        }
+                        
+                        // 获取最新告警
+                        const alertsRes = await axios.get(`${this.apiBase}/alerts?page=1&page_size=10`);
+                        if (alertsRes.data) {
+                            this.alerts = alertsRes.data;
+                        }
+                    } catch (error) {
+                        console.error('获取数据失败:', error);
+                    }
+                },
+                initCharts() {
+                    this.cpuMemoryChart = echarts.init(document.getElementById('cpuMemoryChart'));
+                    this.networkDiskChart = echarts.init(document.getElementById('networkDiskChart'));
+                    
+                    // 响应式
+                    window.addEventListener('resize', () => {
+                        this.cpuMemoryChart.resize();
+                        this.networkDiskChart.resize();
+                    });
+                },
+                updateCharts() {
+                    const times = this.metricsHistory.map(m => 
+                        new Date(m.timestamp).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+                    );
+                    const cpuData = this.metricsHistory.map(m => m.cpu_usage.toFixed(1));
+                    const memData = this.metricsHistory.map(m => m.memory_usage.toFixed(1));
+                    const netData = this.metricsHistory.map(m => (m.net_bandwidth / 1024 / 1024).toFixed(2));
+                    const diskData = this.metricsHistory.map(m => (m.disk_io / 1024 / 1024).toFixed(2));
+                    
+                    // CPU & 内存图表
+                    this.cpuMemoryChart.setOption({
+                        tooltip: { trigger: 'axis' },
+                        legend: { data: ['CPU', '内存'] },
+                        xAxis: { type: 'category', data: times },
+                        yAxis: { type: 'value', name: '使用率 (%)' },
+                        series: [
+                            { name: 'CPU', type: 'line', data: cpuData, smooth: true, itemStyle: { color: '#667eea' } },
+                            { name: '内存', type: 'line', data: memData, smooth: true, itemStyle: { color: '#764ba2' } }
+                        ]
+                    });
+                    
+                    // 网络 & 磁盘IO图表
+                    this.networkDiskChart.setOption({
+                        tooltip: { trigger: 'axis' },
+                        legend: { data: ['网络', '磁盘IO'] },
+                        xAxis: { type: 'category', data: times },
+                        yAxis: { type: 'value', name: 'MB/s' },
+                        series: [
+                            { name: '网络', type: 'line', data: netData, smooth: true, itemStyle: { color: '#3b82f6' } },
+                            { name: '磁盘IO', type: 'line', data: diskData, smooth: true, itemStyle: { color: '#f59e0b' } }
+                        ]
+                    });
+                },
+                formatBytes(bytes) {
+                    if (bytes === 0) return '0 B/s';
+                    const k = 1024;
+                    const sizes = ['B/s', 'KB/s', 'MB/s', 'GB/s'];
+                    const i = Math.floor(Math.log(bytes) / Math.log(k));
+                    return (bytes / Math.pow(k, i)).toFixed(2) + ' ' + sizes[i];
+                },
+                formatTime(timestamp) {
+                    const date = new Date(timestamp);
+                    return date.toLocaleString('zh-CN');
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
